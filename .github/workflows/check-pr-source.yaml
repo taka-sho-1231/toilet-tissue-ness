@@ -6,10 +6,26 @@ on:
     branches:
       - master
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   check-source-branch:
     runs-on: ubuntu-latest
     steps:
+      - name: Hide master pull requests from release notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
+        run: |
+          if echo "$LABELS" | grep -qiE '(^| )ignore-for-release( |$)'; then
+            echo "ignore-for-release label already present."
+            exit 0
+          fi
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" -f "labels[]=ignore-for-release"
+
       - name: Check if PR source branch is dev
         if: github.head_ref != 'dev'
         run: |
