@@ -41,10 +41,11 @@ jobs:
 
       - name: Determine next version
         id: bump
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
         run: |
-          # Extract PR labels from JSON
-          label_names=$(jq -r '.pull_request.labels[].name' <<< '${{ toJson(github.event) }}')
-          
+          label_names="$LABELS"
+
           version="${{ steps.get_tag.outputs.latest_tag }}"
           version="${version#v}" # Remove "v" prefix
           
@@ -85,3 +86,20 @@ jobs:
           echo "Creating and pushing tag: $new_tag"
           git tag "$new_tag" ${{ github.sha }}
           git push origin "$new_tag"
+
+      - name: Create release for new tag
+        if: steps.bump.outputs.new_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          new_tag="${{ steps.bump.outputs.new_tag }}"
+          if gh release view "$new_tag" >/dev/null 2>&1; then
+            echo "Release $new_tag already exists. Skipping."
+            exit 0
+          fi
+          prev_tag=$(git tag --sort=-v:refname | grep -E "^v[0-9]+\.[0-9]+\.[0-9]+$" | sed -n '2p')
+          if [ -z "$prev_tag" ]; then
+            prev_tag=$(git rev-list --max-parents=0 HEAD)
+          fi
+          git log "$prev_tag".."$new_tag" --pretty=format:"- %s (%h)" --no-merges > changelog.txt
+          gh release create "$new_tag" --title "Release $new_tag" --notes-file changelog.txt
