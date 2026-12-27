@@ -5,11 +5,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](#setup)
 [![Contributing](https://img.shields.io/badge/Contributing-Guide-informational)](./CONTRIBUTING.md)
 
-Don't think. Feel the toilet-tissue-ness.
-
-Five random photos appear. Guess which one a pretrained ResNet thinks looks most like toilet tissue.
-
-![Five random photos from a round of the game](docs/play.png)
+An interactive game where you predict which random image the AI model thinks looks most like toilet tissue.
 
 ## Setup
 
@@ -21,25 +17,24 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-This installs the default PyTorch build. For GPU support, see the [PyTorch installation guide](https://pytorch.org/get-started/locally/).
+Note: This installs the default PyTorch version. For GPU support, see [PyTorch installation guide](https://pytorch.org/get-started/locally/).
 
 ## Play
 
-Open `play.ipynb` and run all cells. Look at the five images, then guess which one the model will score highest.
+Open `play.ipynb` and run all cells. Predict which image the AI rates highest for toilet tissue-ness!
 
 ## How It Works
 
-- Model: ResNet50, pretrained on ImageNet
-- Target class: 999 (`toilet tissue`, `toilet paper`, `bathroom tissue`)
-- Score: the model's probability for that class
-- Goal: pick the image with the highest score
+- Uses ResNet50 (ImageNet pre-trained) to score random images
+- Target class: 999 (toilet tissue, toilet paper, bathroom tissue)
+- Your goal: Predict which image the AI model will score highest
 
 ## Contributing
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) (Japanese and English). Please open pull requests against `dev`. Issues are welcome.
+See the contribution guide: [CONTRIBUTING.md](./CONTRIBUTING.md) (JP/EN). PRs should target the `dev` branch, and issues are welcome.
 
 ## Future Ideas
 
-- A pygame version with a standalone window
-- Other categories, such as cats vs dogs
-- Other models, such as VGG16 or MobileNet, and a comparison of their scores
+- **Pygame Implementation**: Create a standalone game with GUI using pygame
+- **Other Categories**: Try different categories like cats vs dogs
+- **Other Models**: Try different models (VGG16, MobileNet, etc.) and compare predictions
