@@ -41,10 +41,11 @@ jobs:
 
       - name: Determine next version
         id: bump
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
         run: |
-          # Extract PR labels from JSON
-          label_names=$(jq -r '.pull_request.labels[].name' <<< '${{ toJson(github.event) }}')
-          
+          label_names="$LABELS"
+
           version="${{ steps.get_tag.outputs.latest_tag }}"
           version="${version#v}" # Remove "v" prefix
           
