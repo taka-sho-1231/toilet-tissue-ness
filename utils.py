@@ -13,66 +13,40 @@ import torch
 from torchvision import models, transforms
 
 
+def _fetch_resized_image(url: str, size: Tuple[int, int], retries: int = 3, backoff: float = 0.5) -> Image.Image:
+    """Download an image from a URL, retrying transient failures, then resize it."""
+    width, height = size
+    for attempt in range(retries):
+        try:
+            resp = requests.get(url, timeout=10)
+            resp.raise_for_status()
+            img = Image.open(BytesIO(resp.content)).convert("RGB")
+            if img.size != (width, height):
+                img = img.resize((width, height), Image.LANCZOS)
+            return img
+        except requests.RequestException as e:
+            if attempt < retries - 1:
+                time.sleep(backoff * (2 ** attempt))
+                continue
+            warnings.warn(f"Failed to fetch image from URL after {retries} attempts: {e}")
+        except Exception as e:
+            # PIL might raise OSError when opening/decoding
+            warnings.warn(f"Failed to open image from URL: {e}")
+
+    return Image.new("RGB", (width, height), color=(128, 128, 128))
+
+
 def get_random_image(dir_path: Optional[Union[str, Path]] = None, size: Tuple[int, int] = (224, 224), online: bool = False) -> Image.Image:
     """Get random image from directory, URL, or online service."""
     width, height = size
 
     if dir_path and isinstance(dir_path, str) and dir_path.startswith(("http://", "https://")):
-        # Try a few times before falling back. Network errors / 5xx may be transient.
-        retries = 3
-        backoff = 0.5
-        last_exc = None
-        for attempt in range(retries):
-            try:
-                resp = requests.get(dir_path, timeout=10)
-                resp.raise_for_status()
-                img = Image.open(BytesIO(resp.content)).convert("RGB")
-                if img.size != (width, height):
-                    img = img.resize((width, height), Image.LANCZOS)
-                return img
-            except requests.RequestException as e:
-                last_exc = e
-                if attempt < retries - 1:
-                    time.sleep(backoff * (2 ** attempt))
-                    continue
-                warnings.warn(f"Failed to fetch image from URL after {retries} attempts: {e}")
-            except Exception as e:
-                # PIL might raise OSError when opening/decoding
-                last_exc = e
-                warnings.warn(f"Failed to open image from URL: {e}")
-
-        # Fallback: return a neutral placeholder image instead of raising.
-        placeholder = Image.new("RGB", (width, height), color=(128, 128, 128))
-        return placeholder
+        return _fetch_resized_image(dir_path, size)
 
     if online:
-        # Use retries + backoff because remote image service can return 5xx intermittently.
-        retries = 3
-        backoff = 0.5
-        last_exc = None
         # Add a cache-busting query to reduce chance of cached errors
         url = f"https://picsum.photos/{width}/{height}?random={random.randint(0, 2**31 - 1)}"
-        for attempt in range(retries):
-            try:
-                resp = requests.get(url, timeout=10)
-                resp.raise_for_status()
-                img = Image.open(BytesIO(resp.content)).convert("RGB")
-                if img.size != (width, height):
-                    img = img.resize((width, height), Image.LANCZOS)
-                return img
-            except requests.RequestException as e:
-                last_exc = e
-                if attempt < retries - 1:
-                    time.sleep(backoff * (2 ** attempt))
-                    continue
-                warnings.warn(f"Failed to fetch image online after {retries} attempts: {e}")
-            except Exception as e:
-                last_exc = e
-                warnings.warn(f"Failed to open online image: {e}")
-
-        # Fallback placeholder if remote service unavailable.
-        placeholder = Image.new("RGB", (width, height), color=(128, 128, 128))
-        return placeholder
+        return _fetch_resized_image(url, size)
 
     if dir_path:
         p = Path(dir_path)
