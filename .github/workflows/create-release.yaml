@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   create-release:
@@ -57,19 +58,25 @@ jobs:
 
           echo "Generating changelog from $prev_tag to $current_tag"
           changelog=$(git log "$prev_tag".."$current_tag" --pretty=format:"- %s (%h)" --no-merges)
-          echo "$changelog" > changelog.txt
+          {
+            echo "$changelog"
+            echo
+            echo "## Contributors"
+            git log "$prev_tag".."$current_tag" --pretty=format:"%an" --no-merges | awk 'NF && !seen[$0]++ { print "- " $0 }'
+          } > changelog.txt
 
           echo "Generated changelog:"
           cat changelog.txt
 
       - name: Create Release
         if: steps.existing.outputs.skip != 'true'
-        uses: actions/create-release@v1
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ steps.latest_tag.outputs.latest_tag }}
-          release_name: Release ${{ steps.latest_tag.outputs.latest_tag }}
-          body_path: changelog.txt
-          draft: false
-          prerelease: false
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          current_tag="${{ steps.latest_tag.outputs.latest_tag }}"
+          prev_tag="${{ steps.prev_tag.outputs.prev_tag }}"
+          notes_args=(--generate-notes)
+          if echo "$prev_tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            notes_args+=(--notes-start-tag "$prev_tag")
+          fi
+          gh release create "$current_tag" --title "Release $current_tag" --notes-file changelog.txt "${notes_args[@]}"
