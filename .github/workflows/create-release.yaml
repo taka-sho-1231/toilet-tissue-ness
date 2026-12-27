@@ -58,12 +58,7 @@ jobs:
 
           echo "Generating changelog from $prev_tag to $current_tag"
           changelog=$(git log "$prev_tag".."$current_tag" --pretty=format:"- %s (%h)" --no-merges)
-          {
-            echo "$changelog"
-            echo
-            echo "## Contributors"
-            git log "$prev_tag".."$current_tag" --pretty=format:"%an" --no-merges | awk 'NF && !seen[$0]++ { print "- " $0 }'
-          } > changelog.txt
+          echo "$changelog" > changelog.txt
 
           echo "Generated changelog:"
           cat changelog.txt
